@@ -1,7 +1,6 @@
 import type { Tool } from '@anthropic-ai/sdk/resources/messages';
 import fs from 'fs';
 import path from 'path';
-import { parseFile } from 'music-metadata';
 import { getDb } from '../db/schema';
 import { upsertTrack } from '../db/queries';
 
@@ -46,6 +45,7 @@ function collectAudioFiles(dir: string): string[] {
 
 export async function handler(input: { directory: string }): Promise<string> {
   const { directory } = input;
+  const { parseBlob } = await import('music-metadata');
 
   if (!fs.existsSync(directory)) {
     return `Error: Directory not found: ${directory}`;
@@ -74,7 +74,8 @@ export async function handler(input: { directory: string }): Promise<string> {
   for (let i = 0; i < files.length; i++) {
     const filePath = files[i];
     try {
-      const metadata = await parseFile(filePath, { skipCovers: true });
+      const fileBuffer = fs.readFileSync(filePath);
+      const metadata = await parseBlob(new Blob([fileBuffer]), { skipCovers: true });
       const { common, format } = metadata;
 
       const existingRow = db.prepare(`SELECT id FROM tracks WHERE file_path = ?`).get(filePath);
